@@ -125,3 +125,93 @@ Those are the two main extremes—**logic/timing smarts (dynamic `almost_empty`)
 
 * You don't have to force a binary choice between "tiny FIFO + complex math" and "huge FIFO."
 * A **moderate FIFO** (such as `128` or `256` bits) paired with a **simple 2- or 3-tier `almost_empty` watermark** (e.g., high watermark for fast `T_bit`, low watermark for slow `T_bit`) usually balances flip-flop count, low logic overhead, and zero/low starvation without bloating tile usage.
+
+
+
+
+
+
+
+
+
+
+
+
+
+Let’s walk through **Dynamic `AE` (`almost_empty`)** from first principles—why it exists, how it works in your RP2350 + Tiny Tapeout architecture, and the exact math behind how we calculated it.
+
+---
+
+### 1. Why Do We Need Dynamic `AE`?
+
+Think of your **TX FIFO** as a small water bucket feeding a leaky tap (the serial transmitter):
+
+* **The tap (`TX Core`)** drains `1` bit every `t_bit_clks` system clocks (determined by `SET_DIV` and any prescaler at `60–66 MHz`).
+* **Refilling the bucket isn't instant.** Once the FIFO drops low enough to trigger a refill, there is a **refill latency (`total_lag`)**—the time it takes for the refill trigger/notification, RP2350 reaction, and SPI1 transfer startup/shifting to actually land new bits in the FIFO.
+
+If you use a **fixed (static) `AE` threshold** (say, `32` bits):
+
+* **On a fast link (`10BASE-T`, `t_bit_clks = 6`):** During a `324`-clock refill lag, `324 / 6 = 54` bits drain out. A `32`-bit static `AE` triggers way too late—the bucket runs dry (`starvation`) before the new burst arrives.
+* **On a slow link (`UART 115k`, `t_bit_clks = 521`):** Almost nothing drains during the lag, while a big burst landing on a nearly full FIFO can clip/overflow (`ovf_bits > 0`).
+
+**Dynamic `AE` adapts the trigger point to the speed of the protocol.** Fast drain rates need an **earlier** trigger (higher `AE` bit count) to beat the refill lag; slow drain rates can use a **later** trigger (lower `AE` bit count) so there is plenty of empty space left for the incoming burst.
+
+---
+
+### 2. How We Do Dynamic `AE` in Your Architecture
+
+Instead of burning Tiny Tapeout logic cells on hardware dividers and clamping logic, **the RP2350 computes `AE` during setup and writes it to a CSR register** on the ASIC (via Dual SPI #1 mode `2'b11`):
+
+1. **RP2350 picks the protocol timing (`t_bit_clks`)** for Core 1 (e.g., `6` clocks/half-bit or bit for `10BASE-T`, `30` for `2 Mbps`, `521` for `115.2k` UART).
+2. **RP2350 picks `burst_words**` (`burst_bits = burst_words * 16`) for that speed/protocol profile.
+3. **RP2350 calculates `AE**` using the formula below and writes `TX_AE_THRESH` into the ASIC's control register.
+4. **ASIC Core 1 / TX FIFO** simply compares current FIFO occupancy against `TX_AE_THRESH`—no heavy math inside the 32-tile ASIC.
+
+---
+
+### 3. How We Calculated `AE` (Step-by-Step Math)
+
+#### Step 1: Total Refill Lag (`total_lag` in system clocks)
+
+Add up the delay from the moment refill is needed until words start landing in the TX FIFO:
+
+$$\text{total\_lag} = \text{notify\_lag} + \text{rp\_react\_clks} + \text{spi1\_start\_clks}$$
+
+*(In your simulation example with `SPI2` notification: `180 + 120 + 24 = 324` clocks.)*
+
+#### Step 2: Bits Drained During Lag (`drained_during_lag`)
+
+Since `1` bit drains every `t_bit_clks` clocks, the worst-case number of bits that leave the FIFO during `total_lag` is:
+
+$$\text{drained\_during\_lag} = \left\lceil \frac{\text{total\_lag}}{t\_bit\_clks} \right\rceil$$
+
+We use **ceiling** ($\lceil \cdot \rceil$) so a fractional bit still counts as a full bit drained.
+
+#### Step 3: Add Safety Margin (`raw_ae`)
+
+Add a small cushion (`margin_bits`, e.g., `16` bits = 1 word) to absorb minor jitter or boundary timing:
+
+$$\text{raw\_ae} = \text{drained\_during\_lag} + \text{margin\_bits}$$
+
+#### Step 4: Clamp Against Burst Size to Prevent Overflow (`AE`)
+
+A burst of `burst_bits` needs at least `burst_bits` of free room in a `fifo_bits` FIFO so words don't overflow the top. The maximum safe occupancy at which a burst can safely start without clipping is `fifo_bits - burst_bits`:
+
+$$\text{AE} = \min\big(\text{raw\_ae},\ \max(0,\ \text{fifo\_bits} - \text{burst\_bits})\big)$$
+
+---
+
+### 4. Concrete Numbers from Your Simulation (`fifo_bits = 256`, `total_lag = 324`, `margin_bits = 16`)
+
+* **Fast (`t_bit_clks = 6`, `burst = 8w = 128b`):**
+* `drained_during_lag` = $\lceil 324 / 6 \rceil = 54\text{b}$
+* `raw_ae` = $54 + 16 = 70\text{b}$
+* `max_safe_ae` = $256 - 128 = 128\text{b}$
+* **Final `AE**` = $\min(70, 128) = \mathbf{70\text{b}}$ (triggers early so `10BASE-T` doesn't starve).
+
+
+* **Slow (`t_bit_clks = 521`, `burst = 4w = 64b`):**
+* `drained_during_lag` = $\lceil 324 / 521 \rceil = 1\text{b}$
+* `raw_ae` = $1 + 16 = 17\text{b}$
+* `max_safe_ae` = $256 - 64 = 192\text{b}$
+* **Final `AE**` = $\min(17, 192) = \mathbf{17\text{b}}$ (triggers late, leaving plenty of room so a `64b` burst won't overflow).

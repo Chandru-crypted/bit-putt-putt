@@ -40,3 +40,6 @@ flowchart TB
 ## Rx instruction memory
 
 ## Tx FIFO
+
+* Its an synchronous FIFO, since our bit shifter is working on system clock only. 
+* This Tx FIFO is directly connected
