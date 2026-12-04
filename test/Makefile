@@ -3,6 +3,7 @@
 
 # defaults
 SIM ?= icarus
+WAVES ?= 1
 FST ?= -fst # Use more efficient FST format
 TOPLEVEL_LANG ?= verilog
 SRC_DIR = $(PWD)/../src
@@ -40,10 +41,29 @@ COMPILE_ARGS 		+= -I$(SRC_DIR)
 
 # Include the testbench sources:
 VERILOG_SOURCES += $(PWD)/tb.v
-TOPLEVEL = tb
+TOPLEVEL ?= tb
 
 # List test modules to run, separated by commas and without the .py suffix:
-COCOTB_TEST_MODULES = test
+COCOTB_TEST_MODULES ?= test
+
+# Default target when you run `make` alone: run unit tests, then full protocol/project
+.PHONY: all unit-counter #protocol
+
+all: unit-test #protocol
+
+unit-test:
+	$(MAKE) sim \
+		TOPLEVEL=$(MOD) \
+		COCOTB_TEST_MODULES=test_$(MOD) \
+		VERILOG_SOURCES="$(SRC_DIR)/$(MOD).sv $(PWD)/iverilog_dump.sv" \
+		COMPILE_ARGS="-I$(SRC_DIR) -s iverilog_dump" \
+		SIM_BUILD=sim_build/unit_$(MOD)
+
+# # Full project / protocol run (uses your default PROJECT_SOURCES, tb.v, and test.py)
+# protocol:
+# 	$(MAKE) SIM_BUILD=sim_build/rtl
+
 
 # include cocotb's make rules to take care of the simulator setup
 include $(shell cocotb-config --makefiles)/Makefile.sim
+

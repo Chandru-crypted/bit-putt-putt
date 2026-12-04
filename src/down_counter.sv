@@ -6,11 +6,11 @@
 **/
 
 module down_counter #(
-	parameter int IS_AUTO_RELOAD = 0// default no auto reload
+	parameter logic IS_AUTO_RELOAD = 1'b0// default no auto reload
 ) 
 (
 	input  logic clk,
-	input  logic rst,
+	input  logic rst_n,
 	
 	// common
 	input  logic start,
@@ -26,11 +26,8 @@ module down_counter #(
 	logic is_running;
 	wire terminal_step = is_running && ena && (count == 8'd1); // check if count is currently one as in the next clock it will be 0, and we are running and another ena signal comes up
 
-	timeunit 1ns;
-	timeprecision 1ns;
-
 	always_ff @(posedge clk) begin
-		if (rst) begin
+		if (!rst_n) begin
 			is_running <= 1'b0;
 		end else begin
 			// write assertion to check if both start and stop are triggered
@@ -49,7 +46,7 @@ module down_counter #(
 	end
 
 	always_ff @(posedge clk) begin
-		if (rst) begin
+		if (!rst_n) begin
 			count <= 8'd0;
 		end else begin
 			// raise an assert if load is raised during running
@@ -73,7 +70,7 @@ module down_counter #(
   	end
 
 	always_ff @(posedge clk) begin
-		if (rst) begin
+		if (!rst_n) begin
 			done <= 1'b0;
 		end else begin
 			done <= terminal_step;
