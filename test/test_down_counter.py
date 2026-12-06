@@ -122,3 +122,4 @@ async def test_ena_continously_high(dut):
     assert dut.count.value == 0
     assert dut.done.value == 0
 
+# TODO: Test auto reload feature
