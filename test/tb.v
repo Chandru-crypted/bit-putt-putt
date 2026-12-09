@@ -8,7 +8,8 @@ module tb ();
 
   // Dump the signals to a FST file. You can view it with gtkwave or surfer.
   initial begin
-    $dumpfile("tb.fst");
+    $dumpfile("sim_build/protocol_uart/tb.fst");
+    // $dumpfile("tb.fst");
     $dumpvars(0, tb);
     #1;
   end

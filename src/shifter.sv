@@ -12,23 +12,44 @@ module shifter #(
 	// common
 	input  logic start,
 	input  logic stop,
-	output logic done,
+	// output logic done, // there is no done signal since shifter is going to be keep shifting and its the FSM job to stop once its done shifting
 	
 	input  logic load,
 	input  logic ena,
 	input  logic [WIDTH - 1:0] din,
     output logic dout
 );
-    logic [WIDTH - 1:0] parellel_in;
-    assign dout = parelle_in[WIDTH-1];    
-    always @(posedge clk) begin
+    logic [WIDTH - 1:0] parallel_in;
+    assign dout = parallel_in[WIDTH-1];    
+
+    logic is_running;
+
+	always_ff @(posedge clk) begin
+		if (!rst_n) begin
+			is_running <= 1'b0;
+		end else begin
+			// write assertion to check if both start and stop are triggered
+			
+			// latch behaviour, changes only when start or stop comes other times preseves previous value
+			is_running <= is_running;
+			if (start) begin
+				is_running <= 1'b1;
+			end else if (stop) begin
+				is_running <= 1'b0;
+            end
+        end
+    end
+
+    always_ff @(posedge clk) begin
         if (!rst_n) begin
-            parllel_in <= {{WIDTH-1}{1'b0}};
+            parallel_in <= WIDTH'('b0);
         end else begin
-            if (load) begin
-                parellel_in <= din;
-            end else if (ena) begin
-                parellel_in <= {parellel_in[WIDTH - 2: 0], 1'b0};
+            if (!is_running & load) begin
+                parallel_in <= din;
+            end else if (is_running) begin
+				if (ena) begin
+                    parallel_in <= {parallel_in[WIDTH - 2: 0], 1'b0};
+                end
             end
         end
     end

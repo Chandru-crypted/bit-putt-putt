@@ -17,7 +17,7 @@ module tt_um_example (
 );
 
 	// All output pins must be assigned. If not used, assign to 0.
-	assign uo_out  = ui_in + uio_in;  // Example: ou_out is the sum of ui_in and uio_in
+	// assign uo_out  = ui_in + uio_in;  // Example: ou_out is the sum of ui_in and uio_in
 	assign uio_out = 0;
 	assign uio_oe  = 0;
 
@@ -26,39 +26,99 @@ module tt_um_example (
 
 	localparam WIDTH_OF_REG = 16;
 	
-	logic bit_tick;
-	logic [WIDTH_OF_REG - 1 : 0] bit_tick_din;
-	logic [WIDTH_OF_REG - 1 : 0] shifter_scratch_reg;
+	wire bit_tick;
+	wire [WIDTH_OF_REG - 1 : 0] bit_tick_din;
+	
+	wire [WIDTH_OF_REG - 1 : 0] shifter_scratch_reg;
 
-	control_stat_reg csr (
+	wire [WIDTH_OF_REG - 1 : 0]bit_count_din;
+	wire bit_count_done;
+
+	wire start_tx = ui_in[0];
+
+	wire [5:0] out_fsm2;
+	wire [5:0] in_fsm2;
+
+	wire [1:0] out_mux_sel = {out_fsm2[1], out_fsm2[0]};
+	wire shifter_dout;
+
+	assign in_fsm2 = {3'd0, bit_count_done, bit_tick, start_tx};
+
+	assign start_tx = ui_in[0];
+
+	reg [7:0] uo_out_r;
+	assign uo_out = uo_out_r;
+
+	ctrl_stat_reg #(
+		.WIDTH_OF_REG(WIDTH_OF_REG)
+	) csr (
 		.clk(clk),
 		.rst_n(rst_n),
 		.bit_tick_din(bit_tick_din),
-		.shifter_scratch_reg(shifter_scratch_reg)
+		.shifter_scratch_reg(shifter_scratch_reg),
+		.bit_count_din(bit_count_din)
 	);
 
-    down_counter bit_time_gen #(
-        IS_AUTO_RELOAD = 1'b1
-    )
-    (
+    down_counter #(
+        .IS_AUTO_RELOAD(1'b1),
+		.WIDTH_OF_DIN(WIDTH_OF_REG)
+	) bit_time_gen (
         .clk(clk),
         .rst_n(rst_n),
-        .start(start),
-        .stop(stop),
+        .start(1'b1),
+        .stop(1'b0),
         .done(bit_tick),
-        .load(load),
+        .load(1'b1),
         .ena(clk),
-        .din(bit_tick_din),
+        .din(bit_tick_din)
     );
 
-	sec_lvl_fsm fsm2 (
+	sec_lvl_fsm #(
+		.NUM_OF_IN(6),
+		.NUM_OF_OUT(6),
+		.NUM_OF_ST(8)
+	) fsm2 (
         .clk(clk),
         .rst_n(rst_n),
-	
+		.in(in_fsm2),
+		.out(out_fsm2)
 	);
+
+	// output mux
+	always @(*) begin
+		case (out_mux_sel)
+			2'b00 : uo_out_r = {7'b0, 1'b0};
+			2'b01 : uo_out_r = {7'b0, 1'b1};
+			2'b10 : uo_out_r = {7'b0, shifter_dout};
+			default : uo_out_r = 8'b0;
+		endcase
+	end
 
 	shifter shift (
-		.
+        .clk(clk),
+        .rst_n(rst_n),
+		.start(out_fsm2[2]),
+		.stop(out_fsm2[3]),
+		.load(1'b1), // for now tying with high so when not running it will always load
+		.ena(bit_tick),
+		.din(shifter_scratch_reg),
+		.dout(shifter_dout)
 	);
 
+    down_counter #(
+        .IS_AUTO_RELOAD(1'b0),
+		.WIDTH_OF_DIN(WIDTH_OF_REG)
+	) bit_counter (
+        .clk(clk),
+        .rst_n(rst_n),
+        .start(out_fsm2[4]),
+        .stop(out_fsm2[5]),
+        .done(bit_count_done),
+        .load(1'b1), // for now tying with high so when not running it will always load
+        .ena(bit_tick),
+        .din(bit_count_din)
+    );
+
+
 endmodule
+

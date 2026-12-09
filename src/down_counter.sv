@@ -6,7 +6,8 @@
 **/
 
 module down_counter #(
-	parameter logic IS_AUTO_RELOAD = 1'b0// default no auto reload
+	parameter logic IS_AUTO_RELOAD = 1'b0, // default no auto reload
+	parameter WIDTH_OF_DIN = 16
 ) 
 (
 	input  logic clk,
@@ -19,12 +20,12 @@ module down_counter #(
 	
 	input  logic load,
 	input  logic ena,
-	input  logic [7:0] din
+	input  logic [WIDTH_OF_DIN - 1:0] din
 );
 
-	logic [7:0] count;
+	logic [WIDTH_OF_DIN - 1 :0] count;
 	logic is_running;
-	wire terminal_step = is_running && ena && (count == 8'd1); // check if count is currently one as in the next clock it will be 0, and we are running and another ena signal comes up
+	wire terminal_step = is_running && ena && (count == WIDTH_OF_DIN'(1)); // check if count is currently one as in the next clock it will be 0, and we are running and another ena signal comes up
 
 	always_ff @(posedge clk) begin
 		if (!rst_n) begin
@@ -47,7 +48,7 @@ module down_counter #(
 
 	always_ff @(posedge clk) begin
 		if (!rst_n) begin
-			count <= 8'd0;
+			count <= WIDTH_OF_DIN'(0);
 		end else begin
 			// raise an assert if load is raised during running
 

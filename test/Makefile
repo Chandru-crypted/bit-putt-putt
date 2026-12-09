@@ -14,7 +14,7 @@ ifneq ($(GATES),yes)
 # RTL simulation:
 SIM_BUILD				= sim_build/rtl
 VERILOG_SOURCES += $(addprefix $(SRC_DIR)/,$(PROJECT_SOURCES))
-
+VERILOG_SOURCES += $(wildcard $(SRC_DIR)/*.sv)
 else
 
 # Gate level simulation:
@@ -47,9 +47,9 @@ TOPLEVEL ?= tb
 COCOTB_TEST_MODULES ?= test
 
 # Default target when you run `make` alone: run unit tests, then full protocol/project
-.PHONY: all unit-counter #protocol
+.PHONY: all unit-counter protocol
 
-all: unit-test #protocol
+all: unit-test protocol
 
 unit-test:
 	$(MAKE) sim \
@@ -60,9 +60,10 @@ unit-test:
 		SIM_BUILD=sim_build/unit_$(MOD)
 
 # # Full project / protocol run (uses your default PROJECT_SOURCES, tb.v, and test.py)
-# protocol:
-# 	$(MAKE) SIM_BUILD=sim_build/rtl
-
+protocol:
+	$(MAKE) sim \
+		COCOTB_TEST_MODULES=test_protocol_$(NAME) \
+		SIM_BUILD=sim_build/protocol_$(NAME)
 
 # include cocotb's make rules to take care of the simulator setup
 include $(shell cocotb-config --makefiles)/Makefile.sim
