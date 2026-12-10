@@ -22,5 +22,9 @@ async def test_simple_down_case(dut):
     
     dut.ui_in.value = 1
 
+    await ClockCycles(dut.clk, 15)
+
+    dut.ui_in.value = 0
+    
     await ClockCycles(dut.clk, 100)
 

@@ -34,20 +34,38 @@ module tt_um_example (
 	wire [WIDTH_OF_REG - 1 : 0]bit_count_din;
 	wire bit_count_done;
 
-	wire start_tx = ui_in[0];
-
 	wire [5:0] out_fsm2;
 	wire [5:0] in_fsm2;
 
 	wire [1:0] out_mux_sel = {out_fsm2[1], out_fsm2[0]};
 	wire shifter_dout;
 
-	assign in_fsm2 = {3'd0, bit_count_done, bit_tick, start_tx};
-
-	assign start_tx = ui_in[0];
-
 	reg [7:0] uo_out_r;
 	assign uo_out = uo_out_r;
+
+	wire start_bit_time_gen;
+	reg [3:0] delayed_start_bit_time_gen;
+	assign start_bit_time_gen = delayed_start_bit_time_gen[3];
+	always @(posedge clk) begin
+		if (!rst_n) begin
+			delayed_start_bit_time_gen <= 4'd0;
+		end else begin
+			delayed_start_bit_time_gen <= {delayed_start_bit_time_gen[2:0], 1'b1};
+		end
+	end
+
+	wire start_tx;
+	reg [10:0] delayed_start_tx;
+	assign start_tx = delayed_start_tx[10];
+	always @(posedge clk) begin
+		if (!rst_n) begin
+			delayed_start_tx <= 11'd0;
+		end else begin
+			delayed_start_tx <= {delayed_start_tx[9:0], ui_in[0]};
+		end
+	end
+
+	assign in_fsm2 = {3'd0, bit_count_done, bit_tick, start_tx};	
 
 	ctrl_stat_reg #(
 		.WIDTH_OF_REG(WIDTH_OF_REG)
@@ -65,11 +83,11 @@ module tt_um_example (
 	) bit_time_gen (
         .clk(clk),
         .rst_n(rst_n),
-        .start(1'b1),
+        .start(start_bit_time_gen),
         .stop(1'b0),
         .done(bit_tick),
         .load(1'b1),
-        .ena(clk),
+        .ena(1'b1),
         .din(bit_tick_din)
     );
 
