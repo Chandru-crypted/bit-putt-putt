@@ -94,7 +94,7 @@ module sec_lvl_fsm #(
         // ps st -> S1
         // neg st -> S0
         // {neg_next_st, pos_next_st, in_mask, expected_in, out}
-        trans_table[0] =  {3'd0, 3'd1, 6'b000001, 6'b000001, 6'b000001};
+        trans_table[0] =  {3'd0, 3'd1, 6'b000011, 6'b000011, 6'b000001};
 
         // out -> mux = 00 to drive 0 for start
         // in -> check if bit tick is high, 
