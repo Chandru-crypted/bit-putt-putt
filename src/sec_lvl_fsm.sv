@@ -122,7 +122,7 @@ module sec_lvl_fsm #(
         // ps st -> S1
         // neg st -> S0
         // {neg_next_st, pos_next_st, in_mask, expected_in, out}
-        trans_table[3] =  {3'd3, 3'd4, 6'b000100, 6'b000100, 6'b000010};
+        trans_table[3] =  {3'd3, 3'd4, 6'b000110, 6'b000110, 6'b000010};
 
         // note need to count 8 bit ticks means all 8 bits are sent
         // out -> mux = 01 to drive bus IDLE

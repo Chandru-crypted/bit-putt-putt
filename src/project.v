@@ -88,7 +88,8 @@ module tt_um_example (
         .done(bit_tick),
         .load(1'b1),
         .ena(1'b1),
-        .din(bit_tick_din)
+        .din(bit_tick_din),
+		.last() // no need of last signal in bit time gen
     );
 
 	sec_lvl_fsm #(
@@ -132,10 +133,11 @@ module tt_um_example (
         .rst_n(rst_n),
         .start(out_fsm2[4]),
         .stop(out_fsm2[5]),
-        .done(bit_count_done),
+        .done(),
         .load(1'b1), // for now tying with high so when not running it will always load
         .ena(bit_tick),
-        .din(bit_count_din)
+        .din(bit_count_din),
+		.last(bit_count_done)
     );
 
 

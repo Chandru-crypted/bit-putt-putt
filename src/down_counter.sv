@@ -17,13 +17,14 @@ module down_counter #(
 	// common
 	input  logic start,
 	input  logic stop,
-	output logic done,
+	output logic done, // pulse signal
 	
 	input  logic load,
 	input  logic ena,
-	input  logic [WIDTH_OF_DIN - 1:0] din
+	input  logic [WIDTH_OF_DIN - 1:0] din,
+	output logic last // level signal stays high until the done pulse goes low
 );
-
+	
 	logic [WIDTH_OF_DIN - 1 :0] count;
 	logic is_running;
 	wire terminal_step = is_running && ena && (count == WIDTH_OF_DIN'(1)); // check if count is currently one as in the next clock it will be 0, and we are running and another ena signal comes up
@@ -85,5 +86,12 @@ module down_counter #(
         end
     endgenerate
 
+	always_ff @(posedge clk) begin
+		if (!rst_n) begin
+			last <= 1'b0;
+		end else begin
+			last <= is_running && (count == WIDTH_OF_DIN'(1));
+		end
+	end
 
 endmodule
