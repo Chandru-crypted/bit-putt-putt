@@ -125,7 +125,8 @@ module tt_um_example (
 
     down_counter #(
         .IS_AUTO_RELOAD(1'b0),
-		.WIDTH_OF_DIN(WIDTH_OF_REG)
+		.WIDTH_OF_DIN(WIDTH_OF_REG),
+		.DONE_REGISTERED(1'b0)
 	) bit_counter (
         .clk(clk),
         .rst_n(rst_n),

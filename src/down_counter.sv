@@ -6,6 +6,7 @@
 **/
 
 module down_counter #(
+	parameter bit DONE_REGISTERED = 1'b1,
 	parameter logic IS_AUTO_RELOAD = 1'b0, // default no auto reload
 	parameter WIDTH_OF_DIN = 16
 ) 
@@ -70,12 +71,19 @@ module down_counter #(
 		end
   	end
 
-	always_ff @(posedge clk) begin
-		if (!rst_n) begin
-			done <= 1'b0;
-		end else begin
-			done <= terminal_step;
-		end
-	end
+    generate
+        if (DONE_REGISTERED) begin : gen_reg_done
+            always_ff @(posedge clk) begin
+                if (!rst_n) begin
+                    done <= 1'b0;
+                end else begin
+                    done <= terminal_step;
+                end
+            end
+        end else begin : gen_comb_done
+            assign done = terminal_step;
+        end
+    endgenerate
+
 
 endmodule
